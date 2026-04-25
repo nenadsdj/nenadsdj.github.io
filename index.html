@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Glasovni Asistent</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --panel: #111418;
+    --border: #1e2530;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --green: #00ff88;
+    --red: #ff3366;
+    --text: #e8edf5;
+    --muted: #5a6478;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.3);
+    --glow-green: 0 0 30px rgba(0, 255, 136, 0.4);
+    --glow-red: 0 0 30px rgba(255, 51, 102, 0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 16px;
+    gap: 14px;
+    max-width: 480px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent);
+  }
+
+  .header-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: var(--glow);
+  }
+
+  .header-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    box-shadow: none;
+    transition: all 0.3s;
+  }
+  .status-dot.active { background: var(--green); box-shadow: var(--glow-green); animation: pulse 1.5s infinite; }
+  .status-dot.listening { background: var(--accent); box-shadow: var(--glow); animation: pulse 0.8s infinite; }
+  .status-dot.error { background: var(--red); box-shadow: var(--glow-red); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.85); }
+  }
+
+  /* Main mic button */
+  .mic-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 0;
+  }
+
+  .mic-btn {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    outline: none;
+  }
+
+  .mic-btn::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    transition: all 0.3s;
+  }
+
+  .mic-btn::after {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    transition: all 0.3s;
+  }
+
+  .mic-btn:active { transform: scale(0.95); }
+
+  .mic-btn.listening {
+    border-color: var(--accent);
+    box-shadow: var(--glow), inset 0 0 30px rgba(0,212,255,0.05);
+    animation: micPulse 1s infinite;
+  }
+  .mic-btn.listening::before { border-color: rgba(0,212,255,0.3); animation: ringExpand 1s infinite; }
+  .mic-btn.listening::after { border-color: rgba(0,212,255,0.15); animation: ringExpand 1s infinite 0.3s; }
+
+  @keyframes micPulse {
+    0%, 100% { box-shadow: var(--glow), inset 0 0 30px rgba(0,212,255,0.05); }
+    50% { box-shadow: 0 0 40px rgba(0,212,255,0.5), inset 0 0 30px rgba(0,212,255,0.1); }
+  }
+
+  @keyframes ringExpand {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(1.2); opacity: 0; }
+  }
+
+  .mic-icon {
+    font-size: 64px;
+    transition: all 0.3s;
+    filter: drop-shadow(0 0 8px rgba(0,212,255,0.3));
+  }
+
+  .mic-label {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .mic-btn.listening + .mic-label {
+    color: var(--accent);
+  }
+
+  /* Transcript display */
+  .transcript-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 16px;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+  }
+
+  .transcript-text {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.4;
+    width: 100%;
+  }
+
+  .transcript-text.placeholder {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 14px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  /* Response / action box */
+  .response-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    padding: 16px;
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .response-icon { font-size: 24px; flex-shrink: 0; }
+
+  .response-text {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--green);
+    line-height: 1.4;
+  }
+
+  .response-text.idle { color: var(--muted); font-weight: 400; font-size: 13px; font-family: 'Share Tech Mono', monospace; }
+  .response-text.error { color: var(--red); }
+
+  /* Quick commands */
+  .section-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    padding: 0 4px;
+  }
+
+  .commands-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .cmd-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 14px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    outline: none;
+    text-align: left;
+  }
+
+  .cmd-btn:active { transform: scale(0.97); border-color: var(--accent); }
+
+  .cmd-icon { font-size: 22px; }
+  .cmd-text { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.5px; }
+  .cmd-sub { font-size: 10px; color: var(--muted); font-family: 'Share Tech Mono', monospace; }
+
+  /* Divider */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+
+  /* Help section */
+  .help-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .help-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .help-cmd {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    padding: 3px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .help-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* Warning bar */
+  .warning-bar {
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.2);
+    border-left: 3px solid var(--accent2);
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--accent2);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.5px;
+    display: none;
+  }
+
+  /* Confirm dialog */
+  .confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .confirm-overlay.show { display: flex; }
+
+  .confirm-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent);
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .confirm-title {
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .confirm-number {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-shadow: var(--glow);
+  }
+
+  .confirm-name {
+    font-size: 16px;
+    color: var(--muted);
+    margin-top: -10px;
+  }
+
+  .confirm-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .confirm-call {
+    background: var(--green);
+    color: #000;
+    border: none;
+    padding: 18px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Rajdhani', sans-serif;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .confirm-call:active { transform: scale(0.97); }
+
+  .confirm-cancel {
+    background: transparent;
+    color: var(--red);
+    border: 1px solid var(--red);
+    padding: 18px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Rajdhani', sans-serif;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .confirm-cancel:active { transform: scale(0.97); }
+
+  /* Scan line animation */
+  @keyframes scanLine {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+
+  .scan-line {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.15;
+    animation: scanLine 4s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="scan-line"></div>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="header-title">ASISTENT</div>
+      <div class="header-sub">GLASOVNI SISTEM v1.0</div>
+    </div>
+    <div class="status-dot" id="statusDot"></div>
+  </div>
+
+  <!-- Warning if no support -->
+  <div class="warning-bar" id="warningBar">
+    ⚠ Ovaj browser ne podržava Web Speech API. Koristi Chrome.
+  </div>
+
+  <!-- Mic button -->
+  <div class="mic-section">
+    <button class="mic-btn" id="micBtn" onclick="toggleListening()">
+      <span class="mic-icon" id="micIcon">🎙️</span>
+    </button>
+    <div class="mic-label" id="micLabel">PRITISNITE ZA GOVOR</div>
+  </div>
+
+  <!-- What you said -->
+  <div class="transcript-box">
+    <div class="transcript-text placeholder" id="transcriptText">// čekam komandu...</div>
+  </div>
+
+  <!-- Response -->
+  <div class="response-box">
+    <div class="response-icon" id="responseIcon">💬</div>
+    <div class="response-text idle" id="responseText">// spreman za rad</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Quick actions -->
+  <div class="section-label">BRZE KOMANDE</div>
+  <div class="commands-grid">
+    <button class="cmd-btn" onclick="startListeningFor('pozovi')">
+      <span class="cmd-icon">📞</span>
+      <span class="cmd-text">Pozovi broj</span>
+      <span class="cmd-sub">"pozovi 06X..."</span>
+    </button>
+    <button class="cmd-btn" onclick="startListeningFor('poruka')">
+      <span class="cmd-icon">💬</span>
+      <span class="cmd-text">Pošalji SMS</span>
+      <span class="cmd-sub">"pošalji poruku..."</span>
+    </button>
+    <button class="cmd-btn" onclick="startListeningFor('navigacija')">
+      <span class="cmd-icon">🗺️</span>
+      <span class="cmd-text">Navigacija</span>
+      <span class="cmd-sub">"navigacija do..."</span>
+    </button>
+    <button class="cmd-btn" onclick="startListeningFor('podsetnik')">
+      <span class="cmd-icon">⏰</span>
+      <span class="cmd-text">Podsetnik</span>
+      <span class="cmd-sub">"podsetnik za..."</span>
+    </button>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Help -->
+  <div class="section-label">PRIMERI KOMANDI</div>
+  <div class="help-box">
+    <div class="help-row">
+      <span class="help-cmd">pozovi 0641234567</span>
+      <span class="help-desc">poziva broj telefona</span>
+    </div>
+    <div class="help-row">
+      <span class="help-cmd">pozovi Marko</span>
+      <span class="help-desc">traži kontakt u imeniku</span>
+    </div>
+    <div class="help-row">
+      <span class="help-cmd">navigacija do Beograd</span>
+      <span class="help-desc">otvara Google Maps</span>
+    </div>
+    <div class="help-row">
+      <span class="help-cmd">koliko je sati</span>
+      <span class="help-desc">govori trenutno vreme</span>
+    </div>
+    <div class="help-row">
+      <span class="help-cmd">pošalji poruku Ani kasnim</span>
+      <span class="help-desc">otvara SMS aplikaciju</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Confirm call dialog -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div class="confirm-title">POTVRDI POZIV</div>
+    <div class="confirm-number" id="confirmNumber"></div>
+    <div class="confirm-name" id="confirmName"></div>
+    <div class="confirm-btns">
+      <button class="confirm-call" onclick="executeCall()">📞 POZOVI</button>
+      <button class="confirm-cancel" onclick="cancelCall()">✕ OTKAŽI</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let recognition = null;
+  let isListening = false;
+  let pendingNumber = '';
+  let pendingName = '';
+  let synth = window.speechSynthesis;
+
+  // Init
+  function init() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      document.getElementById('warningBar').style.display = 'block';
+      document.getElementById('micBtn').style.opacity = '0.4';
+      document.getElementById('micBtn').style.pointerEvents = 'none';
+      setStatus('error');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.lang = 'sr-RS';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 3;
+
+    recognition.onstart = () => {
+      isListening = true;
+      setStatus('listening');
+      document.getElementById('micBtn').classList.add('listening');
+      document.getElementById('micIcon').textContent = '🎙️';
+      document.getElementById('micLabel').textContent = 'SLUŠAM...';
+      setTranscript('', false);
+    };
+
+    recognition.onresult = (e) => {
+      let interim = '';
+      let final = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) {
+          final += e.results[i][0].transcript;
+        } else {
+          interim += e.results[i][0].transcript;
+        }
+      }
+      if (final) {
+        setTranscript(final, true);
+        processCommand(final.toLowerCase().trim());
+      } else if (interim) {
+        setTranscript(interim, false);
+      }
+    };
+
+    recognition.onerror = (e) => {
+      console.log('Speech error:', e.error);
+      stopListening();
+      if (e.error === 'no-speech') {
+        setResponse('💬', 'Nisam čuo ništa. Pokušaj ponovo.', 'idle');
+      } else if (e.error === 'not-allowed') {
+        setResponse('🚫', 'Nema dozvole za mikrofon. Dozvoli pristup u podešavanjima Chrome-a.', 'error');
+        setStatus('error');
+      } else if (e.error === 'network') {
+        // Try again with different language
+        recognition.lang = 'sr';
+        setResponse('⚠️', 'Mrežna greška. Proveri internet vezu.', 'error');
+      }
+    };
+
+    recognition.onend = () => {
+      stopListening();
+    };
+
+    setStatus('active');
+  }
+
+  function toggleListening() {
+    if (isListening) {
+      recognition.stop();
+    } else {
+      try {
+        recognition.lang = 'sr-RS';
+        recognition.start();
+      } catch(e) {
+        try {
+          recognition.abort();
+          setTimeout(() => recognition.start(), 200);
+        } catch(e2) {}
+      }
+    }
+  }
+
+  function startListeningFor(type) {
+    setResponse('💡', `Reci komandu za: ${type}`, 'idle');
+    toggleListening();
+  }
+
+  function stopListening() {
+    isListening = false;
+    setStatus('active');
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('micIcon').textContent = '🎙️';
+    document.getElementById('micLabel').textContent = 'PRITISNITE ZA GOVOR';
+  }
+
+  function processCommand(cmd) {
+    console.log('Komanda:', cmd);
+
+    // POZIVANJE - brojevi
+    const phoneMatch = cmd.match(/pozovi\s+([\d\s\-\+]+)/);
+    if (phoneMatch) {
+      const number = phoneMatch[1].replace(/\s+/g, '').replace(/-/g, '');
+      showConfirm(number, '');
+      return;
+    }
+
+    // POZIVANJE - ime
+    const nameCallMatch = cmd.match(/pozovi\s+([a-zšđčćž\u0400-\u04FF]+(?:\s+[a-zšđčćž\u0400-\u04FF]+)?)/i);
+    if (nameCallMatch && !cmd.match(/\d/)) {
+      const name = nameCallMatch[1];
+      // Try to open contacts/phone with name
+      setResponse('📞', `Tražim kontakt: ${name}`, 'active');
+      speak(`Tražim kontakt ${name}`);
+      // Open tel: search — most Android phones handle this
+      setTimeout(() => {
+        window.location.href = `tel:${encodeURIComponent(name)}`;
+      }, 500);
+      return;
+    }
+
+    // NAVIGACIJA
+    const navMatch = cmd.match(/navigacija\s+do\s+(.+)/);
+    if (navMatch) {
+      const dest = navMatch[1];
+      setResponse('🗺️', `Navigacija do: ${dest}`, 'active');
+      speak(`Pokrećem navigaciju do ${dest}`);
+      setTimeout(() => {
+        window.open(`https://maps.google.com/?q=${encodeURIComponent(dest)}&navigate=yes`, '_blank');
+      }, 800);
+      return;
+    }
+
+    // PORUKA
+    const msgMatch = cmd.match(/pošalji\s+poruku\s+([a-zšđčćž]+)\s+(.+)/i);
+    if (msgMatch) {
+      const recipient = msgMatch[1];
+      const body = msgMatch[2];
+      setResponse('💬', `SMS za ${recipient}: ${body}`, 'active');
+      speak(`Šaljem poruku ${recipient}`);
+      setTimeout(() => {
+        window.location.href = `sms:?body=${encodeURIComponent(body)}`;
+      }, 800);
+      return;
+    }
+
+    // VREME
+    if (cmd.includes('koliko je sati') || cmd.includes('koje je vreme') || cmd.includes('koji je sat')) {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes().toString().padStart(2, '0');
+      const timeStr = `${h} sati i ${m} minuta`;
+      setResponse('🕐', `Sada je ${h}:${m}`, 'active');
+      speak(`Sada je ${timeStr}`);
+      return;
+    }
+
+    // DATUM
+    if (cmd.includes('koji je datum') || cmd.includes('koji dan') || cmd.includes('koji je danas')) {
+      const now = new Date();
+      const days = ['Nedelja', 'Ponedeljak', 'Utorak', 'Sreda', 'Četvrtak', 'Petak', 'Subota'];
+      const months = ['januar', 'februar', 'mart', 'april', 'maj', 'jun', 'jul', 'avgust', 'septembar', 'oktobar', 'novembar', 'decembar'];
+      const str = `${days[now.getDay()]}, ${now.getDate()}. ${months[now.getMonth()]}`;
+      setResponse('📅', str, 'active');
+      speak(str);
+      return;
+    }
+
+    // PODSETNIK  
+    const reminderMatch = cmd.match(/podsetnik\s+(?:za|u|za\s+)(\d{1,2}(?::\d{2})?(?:\s*sati?)?)/i);
+    if (reminderMatch || cmd.includes('podsetnik')) {
+      setResponse('⏰', 'Otvaram aplikaciju za podsetnike', 'active');
+      speak('Otvaram podsetnike');
+      return;
+    }
+
+    // UNKNOWN
+    setResponse('❓', `Nisam razumeo: "${cmd}"`, 'error');
+    speak('Nisam razumeo komandu');
+  }
+
+  function showConfirm(number, name) {
+    pendingNumber = number;
+    pendingName = name;
+    document.getElementById('confirmNumber').textContent = formatNumber(number);
+    document.getElementById('confirmName').textContent = name || '';
+    document.getElementById('confirmOverlay').classList.add('show');
+    setResponse('📞', `Pozivam: ${formatNumber(number)}`, 'active');
+    speak(`Pozivam broj ${number.split('').join(' ')}`);
+  }
+
+  function executeCall() {
+    document.getElementById('confirmOverlay').classList.remove('show');
+    setResponse('📞', `Pozivanje u toku: ${formatNumber(pendingNumber)}`, 'active');
+    window.location.href = `tel:${pendingNumber}`;
+  }
+
+  function cancelCall() {
+    document.getElementById('confirmOverlay').classList.remove('show');
+    setResponse('💬', 'Poziv otkazan.', 'idle');
+    speak('Poziv otkazan');
+  }
+
+  function formatNumber(num) {
+    if (num.length === 9 && num.startsWith('06')) {
+      return num.slice(0,3) + ' ' + num.slice(3,6) + ' ' + num.slice(6);
+    }
+    return num;
+  }
+
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = 'sr-RS';
+    utt.rate = 0.95;
+    utt.pitch = 1;
+    synth.speak(utt);
+  }
+
+  function setTranscript(text, isFinal) {
+    const el = document.getElementById('transcriptText');
+    if (!text) {
+      el.textContent = '// slušam...';
+      el.classList.add('placeholder');
+    } else {
+      el.textContent = text;
+      el.classList.remove('placeholder');
+      if (!isFinal) el.style.opacity = '0.6';
+      else el.style.opacity = '1';
+    }
+  }
+
+  function setResponse(icon, text, type) {
+    document.getElementById('responseIcon').textContent = icon;
+    const el = document.getElementById('responseText');
+    el.textContent = text;
+    el.className = 'response-text ' + (type || 'active');
+  }
+
+  function setStatus(state) {
+    const dot = document.getElementById('statusDot');
+    dot.className = 'status-dot ' + state;
+  }
+
+  // Init on load
+  window.addEventListener('load', init);
+
+  // Auto-restart on page visibility
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && recognition) {
+      setStatus('active');
+    }
+  });
+</script>
+
+</body>
+</html>
